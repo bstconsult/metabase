@@ -35,6 +35,12 @@
    provider :- :string]
   (t2/exists? :model/AuthIdentity :user_id user-id :provider provider))
 
+(mu/defn auth-identity-provider-id :- [:maybe :string]
+  "The `provider_id` of the AuthIdentity the User with `user-id` has for `provider`, or nil."
+  [user-id  :- ::lib.schema.id/user
+   provider :- :string]
+  (t2/select-one-fn :provider_id :model/AuthIdentity :user_id user-id :provider provider))
+
 (mu/defn used-password-exists?
   "Whether the User with `user-id` has a `password` AuthIdentity that has been used to log in."
   [user-id :- ::lib.schema.id/user]

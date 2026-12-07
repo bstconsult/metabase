@@ -224,6 +224,62 @@
                (setting/get-value-of-type :boolean :slack-connect-enabled)
                false)))
 
+;;; ------------------------------------------------ Keycloak (all4y) ------------------------------------------------
+;;;
+;;; OIDC login against Keycloak, one realm per host name. A shared Metabase serves several tenants, each on its own
+;;; host (`<tenant>-bi.<domain>`) and with its own Keycloak realm; the request's Host header selects the realm.
+;;; Built on the AGPL base provider `:provider/oidc`; set through `MB_KEYCLOAK_*` environment variables.
+
+(defsetting keycloak-realms
+  (deferred-tru "Keycloak realms that may sign in, one per host name. JSON list of objects with the keys host, realm, issuer, client-id and client-secret.")
+  :type       :json
+  :visibility :internal
+  :encryption :when-encryption-key-set
+  :export?    false
+  :audit      :never
+  :default    [])
+
+(defn keycloak-realm-for-host
+  "The configured Keycloak realm map (string keys) for a request `host`, or nil. Only exact host matches count, so
+  a forged Host header cannot select a realm or a redirect URI that was not configured."
+  [host]
+  (when-let [host (some-> host u/lower-case-en (str/replace #":\d+$" "") not-empty)]
+    (some (fn [realm]
+            (let [realm (update-keys realm name)]
+              (when (and (= host (some-> (get realm "host") u/lower-case-en))
+                         (every? #(not (str/blank? (get realm %)))
+                                 ["realm" "issuer" "client-id" "client-secret"]))
+                realm)))
+          (keycloak-realms))))
+
+(defsetting keycloak-user-provisioning-enabled
+  (deferred-tru "When a user logs in via Keycloak, create a Metabase account for them automatically if they don''t have one.")
+  :type    :boolean
+  :export? false
+  :default false
+  :audit   :getter)
+
+(defsetting keycloak-login-label
+  (deferred-tru "Text of the Keycloak sign-in button on the login page.")
+  :type       :string
+  :visibility :public
+  :encryption :no
+  :export?    false
+  :default    "Sign in with SSO"
+  :audit      :getter)
+
+(defsetting keycloak-enabled
+  (deferred-tru "Is Keycloak authentication configured and enabled?")
+  :type       :boolean
+  :visibility :public
+  :export?    false
+  :default    false
+  :audit      :getter
+  :getter     (fn []
+                (if (seq (keycloak-realms))
+                  (setting/get-value-of-type :boolean :keycloak-enabled)
+                  false)))
+
 ;;;
 ;;; Google Auth
 ;;;
@@ -318,6 +374,7 @@
      :jwt    (setting/get :jwt-enabled)
      :oidc   (setting/get :oidc-enabled)
      :slack  (setting/get :slack-connect-enabled)
+     :keycloak (setting/get :keycloak-enabled)
      :scim   (setting/get :scim-enabled)
      ;; Unknown sso_source -- treat as disabled to allow password reset
      false)))

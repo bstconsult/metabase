@@ -869,6 +869,8 @@ export interface EnterpriseSettings extends Settings {
   "llm-proxy-configured?"?: boolean | null;
   "metabot-slack-signing-secret"?: string | null;
   "slack-connect-enabled"?: boolean | null;
+  "keycloak-enabled"?: boolean | null;
+  "keycloak-login-label"?: string | null;
   "slack-connect-client-id"?: string | null;
   "slack-connect-client-secret"?: string | null;
   "mcp-apps-cors-enabled-clients": string[] | null;
